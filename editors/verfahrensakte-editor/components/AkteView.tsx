@@ -14,12 +14,13 @@ import {
   kurzHash,
   personName,
   rollenName,
-  STATUS_LABEL,
+  statusLabel,
   zeigeWert,
   zustandZeilen,
   feldName,
   parseZustand,
 } from "../lib/akte-view.js";
+import { tx, ui, type Lang } from "../lib/i18n.js";
 
 /** Re-verifies the hash chain in the browser (WebCrypto). */
 export function useKettenpruefung(entscheidungen: Entscheidung[]) {
@@ -39,33 +40,50 @@ export function useKettenpruefung(entscheidungen: Entscheidung[]) {
   return check;
 }
 
-function Kette({ check, count }: { check: ChainCheck | null; count: number }) {
+function Kette({
+  check,
+  count,
+  lang,
+}: {
+  check: ChainCheck | null;
+  count: number;
+  lang: Lang;
+}) {
+  const t = ui(lang);
   if (count === 0) return null;
-  if (!check) return <span className="ag-kette">Kette wird geprüft</span>;
+  if (!check) return <span className="ag-kette">{t.kettePruefen}</span>;
   return check.ok ? (
-    <span className="ag-kette ok" title="SHA-256 im Browser nachgerechnet">
-      ✓ Hash-Kette intakt · {check.count} Siegel
+    <span className="ag-kette ok" title={t.ketteTitel}>
+      {t.ketteOk(check.count)}
     </span>
   ) : (
     <span className="ag-kette bad">
-      ✗ Kette gebrochen bei Schritt {check.schritt} (
-      {check.reason === "hash" ? "Inhalt verändert" : "Glied fehlt"})
+      {t.ketteBruch(check.schritt, check.reason === "hash")}
     </span>
   );
 }
 
-function Stempel({ e, frisch }: { e: Entscheidung; frisch: boolean }) {
+function Stempel({
+  e,
+  frisch,
+  lang,
+}: {
+  e: Entscheidung;
+  frisch: boolean;
+  lang: Lang;
+}) {
+  const t = ui(lang);
   const ab = e.entscheidung === "ablehnen";
   return (
     <div
       className={`ag-stempel${ab ? " abgelehnt" : ""}${frisch ? " ag-frisch" : ""}`}
-      aria-label={`${entscheidungLabel(e.entscheidung)} von ${personName(e.akteur)}`}
+      aria-label={`${entscheidungLabel(e.entscheidung, lang)} ${t.von} ${personName(e.akteur)}`}
     >
-      <div className="wort">{entscheidungLabel(e.entscheidung)}</div>
+      <div className="wort">{entscheidungLabel(e.entscheidung, lang)}</div>
       <div className="wer">
-        gez. {personName(e.akteur)}
+        {t.gez} {personName(e.akteur)}
         <br />
-        {rollenName(e.rolle)}
+        {rollenName(e.rolle, lang)}
       </div>
     </div>
   );
@@ -79,6 +97,8 @@ export type AkteViewProps = {
   protokollOffen?: boolean;
   /** Stage mode: opening sheets in one line each, newest stamp scrolled into view. */
   kompakt?: boolean;
+  /** Display language; the record's contents are translated for display only. */
+  lang?: Lang;
 };
 
 export function AkteView({
@@ -86,7 +106,9 @@ export function AkteView({
   frischeEntscheidungen,
   protokollOffen = false,
   kompakt = false,
+  lang = "de",
 }: AkteViewProps) {
+  const t = ui(lang);
   const neueste = useRef<HTMLElement | null>(null);
   const letzte = s.entscheidungen.at(-1)?.id;
   const geloescht = !!s.engineLoeschung;
@@ -115,37 +137,38 @@ export function AkteView({
   const regel = s.regelauswertungen.at(-1);
 
   return (
-    <div className="ag-akte">
+    <div className="ag-akte" lang={lang}>
       <div className="ag-deckel">
-        <div className="ag-az">{s.aktenzeichen ?? "Aktenzeichen folgt"}</div>
+        <div className="ag-az">{s.aktenzeichen ?? t.aktenzeichenFolgt}</div>
         <div className="ag-status">
-          Verfahrensakte
-          <strong>{STATUS_LABEL[s.status] ?? s.status}</strong>
-          <Kette check={check} count={s.entscheidungen.length} />
+          {t.verfahrensakte}
+          <strong>{statusLabel(s.status, lang)}</strong>
+          <Kette check={check} count={s.entscheidungen.length} lang={lang} />
         </div>
-        <div className="ag-vorhaben">{s.vorhaben ?? "Vorhaben folgt"}</div>
+        <div className="ag-vorhaben">
+          {s.vorhaben ? tx(lang, s.vorhaben) : t.vorhabenFolgt}
+        </div>
       </div>
 
       {!s.engine ? (
         <div className="ag-blatt ag-leer" data-blatt="–">
-          Noch kein Eintrag. Die Akte füllt sich, sobald die Engine den ersten
-          Schritt meldet.
+          {t.leer}
         </div>
       ) : (
         <div className="ag-blaetter">
           <section className="ag-blatt" data-blatt={next()}>
-            <h3>Eingang des Antrags</h3>
+            <h3>{t.eingang}</h3>
             <div className="ag-meta">
-              eröffnet <b>{datum(s.eroeffnetAm)}</b> · Camunda-Instanz{" "}
-              <b>{s.engine.processInstanceKey}</b> · Prozess{" "}
+              {t.eroeffnet} <b>{datum(s.eroeffnetAm, lang)}</b> · {t.instanz}{" "}
+              <b>{s.engine.processInstanceKey}</b> · {t.prozess}{" "}
               {s.engine.bpmnProcessId} v{s.engine.version ?? "?"}
             </div>
             {!kompakt && (
               <dl className="ag-felder">
                 {Object.entries(eroeffnung).map(([k, v]) => (
                   <div key={k} style={{ display: "contents" }}>
-                    <dt>{feldName(k)}</dt>
-                    <dd>{zeigeWert(v)}</dd>
+                    <dt>{feldName(k, lang)}</dt>
+                    <dd>{zeigeWert(v, lang)}</dd>
                   </div>
                 ))}
               </dl>
@@ -154,34 +177,39 @@ export function AkteView({
 
           {regel && (
             <section className="ag-blatt" data-blatt={next()}>
-              <h3>Regelauswertung: {regel.decisionName ?? regel.decisionId}</h3>
+              <h3>
+                {t.regelauswertung}:{" "}
+                {tx(lang, regel.decisionName ?? regel.decisionId)}
+              </h3>
               <div className="ag-meta">
-                ausgewertet <b>{datum(regel.ausgewertetAm)}</b> · DMN{" "}
-                {regel.decisionId} v{regel.decisionVersion ?? "?"} · Treffer{" "}
+                {t.ausgewertet} <b>{datum(regel.ausgewertetAm, lang)}</b> · DMN{" "}
+                {regel.decisionId} v{regel.decisionVersion ?? "?"} · {t.treffer}{" "}
                 <b>
                   {regel.treffer
-                    .map((t) => `${t.regelId} (Zeile ${t.regelIndex})`)
-                    .join(", ") || "keiner"}
+                    .map((h) => `${h.regelId} (${t.zeile} ${h.regelIndex})`)
+                    .join(", ") || t.keiner}
                 </b>
               </div>
               {kompakt ? (
                 <div className="ag-regel">
-                  {zeigeWert(parseZustand(regel.ergebnis))}
+                  {zeigeWert(parseZustand(regel.ergebnis), lang)}
                 </div>
               ) : (
                 <dl className="ag-felder">
                   {regel.eingaben.map((i) => (
                     <div key={i.name} style={{ display: "contents" }}>
-                      <dt>Eingabe {i.name}</dt>
+                      <dt>
+                        {t.eingabe} {tx(lang, i.name)}
+                      </dt>
                       <dd>{i.wert}</dd>
                     </div>
                   ))}
                   {Object.entries(parseZustand(regel.ergebnis)).map(
                     ([k, v]) => (
                       <div key={k} style={{ display: "contents" }}>
-                        <dt>{feldName(k)}</dt>
+                        <dt>{feldName(k, lang)}</dt>
                         <dd>
-                          <b>{zeigeWert(v)}</b>
+                          <b>{zeigeWert(v, lang)}</b>
                         </dd>
                       </div>
                     ),
@@ -203,38 +231,41 @@ export function AkteView({
               }
               className={`ag-blatt ag-glied mit-stempel${frischeEntscheidungen?.has(e.id) ? " ag-frisch" : ""}`}
               data-blatt={next()}
-              aria-label={`Entscheidung ${e.schritt}`}
+              aria-label={`${t.entscheidung} ${e.schritt}`}
             >
               <Stempel
                 e={e}
                 frisch={frischeEntscheidungen?.has(e.id) ?? false}
+                lang={lang}
               />
               <h3>
-                Schritt {e.schritt}: {e.aufgabe}
+                {t.schritt} {e.schritt}: {tx(lang, e.aufgabe)}
               </h3>
               <div className="ag-meta">
-                <b>{personName(e.akteur)}</b> ({rollenName(e.rolle)}) ·{" "}
-                <b>{datum(e.entschiedenAm)}</b> ·{" "}
+                <b>{personName(e.akteur)}</b> ({rollenName(e.rolle, lang)}) ·{" "}
+                <b>{datum(e.entschiedenAm, lang)}</b> ·{" "}
                 <span
                   className={`ag-vieraugen${e.vierAugenErfuellt ? "" : " nein"}`}
                 >
-                  {e.vierAugenErfuellt
-                    ? "Vier-Augen-Prinzip gewahrt"
-                    : "Vier-Augen-Prinzip verletzt"}
+                  {e.vierAugenErfuellt ? t.vierAugenOk : t.vierAugenNein}
                 </span>
               </div>
               {e.regel && (
                 <div className="ag-regel">
-                  <b>Regel:</b> {e.regel}
+                  <b>{t.regel}:</b> {tx(lang, e.regel)}
                 </div>
               )}
               {e.begruendung && (
-                <p className="ag-begruendung">„{e.begruendung}“</p>
+                <p className="ag-begruendung">
+                  {lang === "de" ? "„" : "“"}
+                  {tx(lang, e.begruendung)}
+                  {lang === "de" ? "“" : "”"}
+                </p>
               )}
               <details>
-                <summary>Stand vor der Entscheidung</summary>
+                <summary>{t.standVorher}</summary>
                 <dl className="ag-felder">
-                  {zustandZeilen(e, s.entscheidungen[i - 1]).map((z) => (
+                  {zustandZeilen(e, s.entscheidungen[i - 1], lang).map((z) => (
                     <div key={z.feld} style={{ display: "contents" }}>
                       <dt className={z.neu ? "neu" : undefined}>{z.feld}</dt>
                       <dd className={z.neu ? "neu" : undefined}>{z.wert}</dd>
@@ -243,8 +274,8 @@ export function AkteView({
                 </dl>
               </details>
               <div className="ag-hash">
-                Siegel {kurzHash(e.hash)} ← Vorgänger{" "}
-                {kurzHash(e.vorgaengerHash)} · Engine-Log Position{" "}
+                {t.siegel} {kurzHash(e.hash, lang)} ← {t.vorgaenger}{" "}
+                {kurzHash(e.vorgaengerHash, lang)} · {t.logPosition}{" "}
                 {e.logPosition}
               </div>
             </section>
@@ -252,9 +283,14 @@ export function AkteView({
 
           {s.abgeschlossenAm && (
             <section className="ag-blatt" data-blatt={next()}>
-              <h3>Abschluss: {s.ergebnis ?? STATUS_LABEL[s.status]}</h3>
+              <h3>
+                {t.abschluss}:{" "}
+                {s.ergebnis
+                  ? tx(lang, s.ergebnis)
+                  : statusLabel(s.status, lang)}
+              </h3>
               <div className="ag-meta">
-                <b>{datum(s.abgeschlossenAm)}</b>
+                <b>{datum(s.abgeschlossenAm, lang)}</b>
               </div>
             </section>
           )}
@@ -267,21 +303,22 @@ export function AkteView({
                 if (el) neueste.current = el;
               }}
             >
-              <h3>Vermerk: Die Engine hat diesen Vorgang gelöscht</h3>
+              <h3>{t.vermerk}</h3>
               <div className="ag-meta">
-                festgestellt <b>{datum(s.engineLoeschung.festgestelltAm)}</b> ·
-                Quelle: {s.engineLoeschung.quelle}
+                {t.festgestellt}{" "}
+                <b>{datum(s.engineLoeschung.festgestelltAm, lang)}</b> ·{" "}
+                {t.quelle}: {tx(lang, s.engineLoeschung.quelle)}
               </div>
               {s.engineLoeschung.hinweis && (
-                <p className="ag-begruendung">{s.engineLoeschung.hinweis}</p>
+                <p className="ag-begruendung">
+                  {tx(lang, s.engineLoeschung.hinweis)}
+                </p>
               )}
             </section>
           )}
 
           <details open={protokollOffen}>
-            <summary>
-              Engine-Protokoll: {s.ereignisse.length} exportierte Records
-            </summary>
+            <summary>{t.protokoll(s.ereignisse.length)}</summary>
             <table className="ag-protokoll">
               <tbody>
                 {s.ereignisse.map((ev) => (
@@ -289,8 +326,8 @@ export function AkteView({
                     <td className="pos">
                       {ev.partitionId}/{ev.logPosition}
                     </td>
-                    <td className="pos">{datum(ev.zeitpunkt)}</td>
-                    <td>{ev.zusammenfassung}</td>
+                    <td className="pos">{datum(ev.zeitpunkt, lang)}</td>
+                    <td>{tx(lang, ev.zusammenfassung)}</td>
                   </tr>
                 ))}
               </tbody>

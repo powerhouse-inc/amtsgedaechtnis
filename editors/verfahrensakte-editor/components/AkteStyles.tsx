@@ -78,6 +78,11 @@ const CSS = `
 }
 .ag-akte .ag-blatt::before {
   content: "Bl. " attr(data-blatt);
+}
+.ag-akte:lang(en) .ag-blatt::before {
+  content: "p. " attr(data-blatt);
+}
+.ag-akte .ag-blatt::before {
   position: absolute; left: 14px; top: 16px;
   font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
   font-size: 12px; color: var(--ag-ink-soft);

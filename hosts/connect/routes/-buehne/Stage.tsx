@@ -5,7 +5,11 @@ import {
   datum,
   pruefantwort,
 } from "../../../../editors/verfahrensakte-editor/lib/akte-view.js";
-import type { StageApi} from "./api.js";
+import {
+  tx,
+  type Lang,
+} from "../../../../editors/verfahrensakte-editor/lib/i18n.js";
+import type { StageApi } from "./api.js";
 import { usePoll, type AkteSicht, type CamundaSicht } from "./api.js";
 import { StageStyles } from "./StageStyles.js";
 
@@ -17,6 +21,7 @@ const SCHRITTE = [
     akteur: "sabine.kuehn",
     name: "Sabine Kühn",
     rolle: "Sachbearbeitung",
+    rolleEn: "Case officer",
     begruendung:
       "Bauvorlagen vollständig, Lageplan und Bauzeichnungen liegen vor.",
   },
@@ -26,6 +31,7 @@ const SCHRITTE = [
     akteur: "tarek.okafor",
     name: "Dr. Tarek Okafor",
     rolle: "Bauaufsicht",
+    rolleEn: "Building control",
     begruendung:
       "Vorhaben planungsrechtlich zulässig (§ 34 BauGB), keine Abweichungen erforderlich.",
   },
@@ -35,6 +41,7 @@ const SCHRITTE = [
     akteur: "miriam.hoffmann",
     name: "Miriam Hoffmann",
     rolle: "Amtsleitung",
+    rolleEn: "Head of office",
     begruendung: "Bescheid geprüft und gezeichnet.",
     ergebnis: "Baugenehmigung erteilt",
   },
@@ -61,42 +68,130 @@ type Beat = {
   run: () => Promise<void>;
 };
 
-const ELEMENT_DE: Record<string, string> = {
-  PROCESS: "Prozess",
-  START_EVENT: "Start",
-  END_EVENT: "Ende",
-  USER_TASK: "Benutzeraufgabe",
-  BUSINESS_RULE_TASK: "Regel (DMN)",
-  EXCLUSIVE_GATEWAY: "Gateway",
+const ELEMENT_LABEL: Record<Lang, Record<string, string>> = {
+  de: {
+    PROCESS: "Prozess",
+    START_EVENT: "Start",
+    END_EVENT: "Ende",
+    USER_TASK: "Benutzeraufgabe",
+    BUSINESS_RULE_TASK: "Regel (DMN)",
+    EXCLUSIVE_GATEWAY: "Gateway",
+  },
+  en: {
+    PROCESS: "Process",
+    START_EVENT: "Start",
+    END_EVENT: "End",
+    USER_TASK: "User task",
+    BUSINESS_RULE_TASK: "Rule (DMN)",
+    EXCLUSIVE_GATEWAY: "Gateway",
+  },
+};
+
+const TEXT = {
+  de: {
+    vergessen: "Camunda kennt diese Instanz nicht mehr.",
+    nachsehen: "In Operate nachsehen",
+    oeffnen: "In Operate öffnen",
+    abfrage: "Camunda wird abgefragt …",
+    nichtErreichbar: "Camunda ist nicht erreichbar:",
+    laeuft: "Läuft",
+    angelegt: "Instanz wird angelegt …",
+    tickerLeer: "wartet auf Records",
+    claim: "Die Engine darf vergessen. Die Akte nicht.",
+    ablauf: "Ablauf",
+    antrag: "Bauantrag stellen",
+    loeschen: "Instanz in Camunda löschen",
+    unwiderruflich: "unwiderruflich",
+    anfrage: "Prüfanfrage beantworten",
+    spaeter: "zwei Jahre später",
+    laeuftGerade: "läuft …",
+    neu: "Neuer Vorgang",
+    camundaSub: "Orchestrierung · Operate-Daten",
+    akteSub: (n: number | null) =>
+      `Verfahrensakte · ${n === null ? "—" : `${n} Operationen`}`,
+    frage: (az: string | null) =>
+      `Der Rechnungshof fragt: Wer hat ${az} freigegeben, wann, nach welcher Regel, und was war der Stand davor?`,
+    beantwortet: (d: string) =>
+      `Beantwortet allein aus der Akte, ${d}. Camunda wurde nicht gefragt.`,
+    schliessen: "Schließen",
+    akteEntsteht: "Die Akte entsteht mit dem ersten exportierten Record …",
+    h1: "Wer hat den Bauantrag freigegeben?",
+    intro:
+      "Camunda 8 orchestriert drei Freigaben. Ein Exporter schreibt jeden Schritt als Operation in eine Verfahrensakte in Powerhouse. Dann wird die Instanz in Camunda gelöscht, wie es Aufbewahrungsfristen, DSGVO oder Aufräumjobs täglich tun. Die Frage des Prüfers bleibt beantwortbar.",
+    taste: "Mit → oder Leertaste geht es zum nächsten Schritt.",
+    bisher: "Bisherige Vorgänge",
+    keine: "Noch keine Akten.",
+    status: (st: string, weg: boolean) =>
+      `${({ ABGESCHLOSSEN: "abgeschlossen", LAUFEND: "laufend", ABGELEHNT: "abgelehnt", ABGEBROCHEN: "abgebrochen", ANGELEGT: "angelegt" } as Record<string, string>)[st] ?? st}${weg ? ", in Camunda gelöscht" : ""}`,
+  },
+  en: {
+    vergessen: "Camunda no longer knows this instance.",
+    nachsehen: "Check in Operate",
+    oeffnen: "Open in Operate",
+    abfrage: "Querying Camunda …",
+    nichtErreichbar: "Camunda is not reachable:",
+    laeuft: "Is",
+    angelegt: "Creating instance …",
+    tickerLeer: "waiting for records",
+    claim: "The engine may forget. The record does not.",
+    ablauf: "Sequence",
+    antrag: "Submit application",
+    loeschen: "Delete instance in Camunda",
+    unwiderruflich: "irreversible",
+    anfrage: "Answer the audit query",
+    spaeter: "two years later",
+    laeuftGerade: "running …",
+    neu: "New case",
+    camundaSub: "Orchestration · Operate data",
+    akteSub: (n: number | null) =>
+      `Case file · ${n === null ? "—" : `${n} operations`}`,
+    frage: (az: string | null) =>
+      `The court of audit asks: who approved ${az}, when, under which rule, and what was the state before?`,
+    beantwortet: (d: string) =>
+      `Answered from the case file alone, ${d}. Camunda was not asked.`,
+    schliessen: "Close",
+    akteEntsteht: "The case file starts with the first exported record …",
+    h1: "Who approved the building permit?",
+    intro:
+      "Camunda 8 orchestrates three approvals. An exporter writes every step as an operation into a case file in Powerhouse. Then the instance is deleted in Camunda, as retention policies, GDPR requests or cleanup jobs do every day. The auditor's question can still be answered.",
+    taste: "Press → or space for the next step.",
+    bisher: "Previous cases",
+    keine: "No case files yet.",
+    status: (st: string, weg: boolean) =>
+      `${({ ABGESCHLOSSEN: "completed", LAUFEND: "running", ABGELEHNT: "rejected", ABGEBROCHEN: "cancelled", ANGELEGT: "created" } as Record<string, string>)[st] ?? st}${weg ? ", deleted in Camunda" : ""}`,
+  },
 };
 
 function CamundaPanel({
   sicht,
   geloescht,
   loescht,
+  lang,
 }: {
   sicht: CamundaSicht | null;
   geloescht: boolean;
   loescht: boolean;
+  lang: Lang;
 }) {
+  const t = TEXT[lang];
   const leer = sicht && sicht.erreichbar && !sicht.gefunden;
   if (loescht || (leer && geloescht)) {
     return (
       <div className={`bn-void${loescht ? " bn-void-laeuft" : ""}`}>
         <div className="bn-void-code">{loescht ? "…" : "404"}</div>
         <p className="bn-void-satz">
-          {loescht
-            ? "POST /v2/process-instances/{key}/deletion"
-            : "Camunda kennt diese Instanz nicht mehr."}
+          {loescht ? "POST /v2/process-instances/{key}/deletion" : t.vergessen}
         </p>
         <blockquote>
-          „Deletion is irreversible.“
+          {lang === "de" ? "„" : "“"}Deletion is irreversible.
+          {lang === "de" ? "“" : "”"}
           <cite>Camunda Docs, Process instance deletion</cite>
         </blockquote>
         {!loescht && (
           <blockquote>
-            „If no exporters are configured, Zeebe automatically deletes data
-            when it's no longer needed.“
+            {lang === "de" ? "„" : "“"}If no exporters are configured, Zeebe
+            automatically deletes data when it&apos;s no longer needed.
+            {lang === "de" ? "“" : "”"}
             <cite>Camunda Docs, Exporters</cite>
           </blockquote>
         )}
@@ -107,22 +202,22 @@ function CamundaPanel({
             target="_blank"
             rel="noreferrer"
           >
-            In Operate nachsehen
+            {t.nachsehen}
           </a>
         )}
       </div>
     );
   }
-  if (!sicht) return <p className="bn-hinweis">Camunda wird abgefragt …</p>;
+  if (!sicht) return <p className="bn-hinweis">{t.abfrage}</p>;
   if (!sicht.erreichbar)
     return (
       <p className="bn-hinweis bn-fehler">
-        Camunda ist nicht erreichbar: {sicht.fehler}. Läuft{" "}
-        <code>services/camunda</code>?
+        {t.nichtErreichbar} {sicht.fehler}. {t.laeuft}{" "}
+        <code>services/camunda</code> {lang === "de" ? "?" : "running?"}
       </p>
     );
   if (!sicht.gefunden || !sicht.instanz)
-    return <p className="bn-hinweis">Instanz wird angelegt …</p>;
+    return <p className="bn-hinweis">{t.angelegt}</p>;
   const i = sicht.instanz;
   return (
     <div className="bn-engine">
@@ -146,10 +241,10 @@ function CamundaPanel({
                 className={`bn-el bn-el-${e.state.toLowerCase()}`}
               >
                 <span className="bn-el-name">
-                  {e.elementName ?? e.elementId}
+                  {tx(lang, e.elementName ?? e.elementId)}
                 </span>
                 <span className="bn-el-typ">
-                  {ELEMENT_DE[e.type] ?? e.type}
+                  {ELEMENT_LABEL[lang][e.type] ?? e.type}
                 </span>
                 <span className="bn-el-state">{e.state}</span>
                 {task && (
@@ -168,23 +263,24 @@ function CamundaPanel({
         target="_blank"
         rel="noreferrer"
       >
-        In Operate öffnen
+        {t.oeffnen}
       </a>
     </div>
   );
 }
 
-function Ticker({ akte }: { akte: AkteSicht | null }) {
+function Ticker({ akte, lang }: { akte: AkteSicht | null; lang: Lang }) {
   const ev = akte?.state.ereignisse.slice(-5) ?? [];
   return (
     <div className="bn-ticker" aria-live="polite">
       <span className="bn-ticker-titel">Exporter → Powerhouse</span>
       {ev.length === 0 ? (
-        <span className="bn-ticker-leer">wartet auf Records</span>
+        <span className="bn-ticker-leer">{TEXT[lang].tickerLeer}</span>
       ) : (
         ev.map((e) => (
           <span key={e.id} className="bn-ticker-ev">
-            <span className="bn-key">{e.logPosition}</span> {e.zusammenfassung}
+            <span className="bn-key">{e.logPosition}</span>{" "}
+            {tx(lang, e.zusammenfassung)}
           </span>
         ))
       )}
@@ -196,11 +292,16 @@ export function Stage({
   api,
   pik,
   setPik,
+  lang,
+  setLang,
 }: {
   api: StageApi;
   pik: string | null;
   setPik: (k: string | null) => void;
+  lang: Lang;
+  setLang: (l: Lang) => void;
 }) {
+  const t = TEXT[lang];
   const camunda = usePoll(pik, () => api.camunda(pik!), 800);
   const akte = usePoll(pik, () => api.akte(pik!), 600);
   const [busy, setBusy] = useState<string | null>(null);
@@ -258,7 +359,7 @@ export function Stage({
     const list: Beat[] = [
       {
         id: "antrag",
-        label: "Bauantrag stellen",
+        label: t.antrag,
         bereit: !pik,
         erledigt: !!pik,
         run: async () => {
@@ -272,8 +373,8 @@ export function Stage({
         );
         return {
           id: s.elementId,
-          label: s.titel,
-          wer: `${s.name}, ${s.rolle}`,
+          label: tx(lang, s.titel),
+          wer: `${s.name}, ${lang === "de" ? s.rolle : s.rolleEn}`,
           bereit: !!task,
           erledigt: entschieden.has(s.elementId),
           run: async () => {
@@ -289,8 +390,8 @@ export function Stage({
       }),
       {
         id: "loeschen",
-        label: "Instanz in Camunda löschen",
-        wer: "unwiderruflich",
+        label: t.loeschen,
+        wer: t.unwiderruflich,
         bereit: !!c?.gefunden && c.instanz?.state === "COMPLETED" && !geloescht,
         erledigt: geloescht && !!c && !c.gefunden,
         run: async () => {
@@ -304,15 +405,15 @@ export function Stage({
       },
       {
         id: "anfrage",
-        label: "Prüfanfrage beantworten",
-        wer: "zwei Jahre später",
+        label: t.anfrage,
+        wer: t.spaeter,
         bereit: geloescht && !!c && !c.gefunden && !anfrage,
         erledigt: anfrage,
         run: async () => setAnfrage(true),
       },
     ];
     return list;
-  }, [a, c, pik, geloescht, anfrage, api, setPik]);
+  }, [a, c, pik, geloescht, anfrage, api, setPik, lang, t]);
 
   for (const b of beats) if (gemacht.has(b.id)) b.erledigt = true;
   const naechster = beats.find((b) => b.bereit && !b.erledigt);
@@ -333,15 +434,15 @@ export function Stage({
   }, [naechster, busy, run]);
 
   return (
-    <div className="bn-buehne">
+    <div className="bn-buehne" lang={lang}>
       <AkteStyles />
       <StageStyles />
       <header className="bn-kopf">
         <div className="bn-marke">
           <strong>Amtsgedächtnis</strong>
-          <span>Die Engine darf vergessen. Die Akte nicht.</span>
+          <span>{t.claim}</span>
         </div>
-        <nav className="bn-beats" aria-label="Ablauf">
+        <nav className="bn-beats" aria-label={t.ablauf}>
           {beats.map((b, i) => (
             <button
               key={b.id}
@@ -352,7 +453,7 @@ export function Stage({
             >
               <span className="bn-beat-nr">{i + 1}</span>
               <span className="bn-beat-text">
-                {busy === b.id ? "läuft …" : b.label}
+                {busy === b.id ? t.laeuftGerade : b.label}
                 {b.wer && <small>{b.wer}</small>}
               </span>
             </button>
@@ -360,9 +461,26 @@ export function Stage({
         </nav>
         {pik && (
           <button type="button" className="bn-neu" onClick={() => setPik(null)}>
-            Neuer Vorgang
+            {t.neu}
           </button>
         )}
+        <div
+          className="bn-sprache"
+          role="group"
+          aria-label="Sprache / Language"
+        >
+          {(["de", "en"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={lang === l}
+              className={lang === l ? "aktiv" : undefined}
+              onClick={() => setLang(l)}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
       </header>
       {fehler && (
         <div className="bn-fehlerband" role="alert">
@@ -371,46 +489,39 @@ export function Stage({
       )}
 
       {!pik ? (
-        <Start api={api} setPik={setPik} />
+        <Start api={api} setPik={setPik} lang={lang} />
       ) : (
         <main className="bn-split">
           <section
             className={`bn-seite bn-links${geloescht && c && !c.gefunden ? " bn-vergessen" : ""}`}
           >
             <h2>
-              Camunda 8 <span>Orchestrierung · Operate-Daten</span>
+              Camunda 8 <span>{t.camundaSub}</span>
             </h2>
-            <CamundaPanel sicht={c} geloescht={geloescht} loescht={loescht} />
+            <CamundaPanel
+              sicht={c}
+              geloescht={geloescht}
+              loescht={loescht}
+              lang={lang}
+            />
           </section>
           <section className="bn-seite bn-rechts">
             <h2>
-              Powerhouse{" "}
-              <span>
-                Verfahrensakte · {a ? `${a.operationen} Operationen` : "—"}
-              </span>
+              Powerhouse <span>{t.akteSub(a ? a.operationen : null)}</span>
             </h2>
             {anfrage && a && (
-              <div
-                className="bn-anfrage"
-                role="dialog"
-                aria-label="Prüfanfrage"
-              >
-                <p className="bn-anfrage-frage">
-                  Der Rechnungshof fragt: Wer hat {a.aktenzeichen} freigegeben,
-                  wann, nach welcher Regel, und was war der Stand davor?
-                </p>
+              <div className="bn-anfrage" role="dialog" aria-label={t.anfrage}>
+                <p className="bn-anfrage-frage">{t.frage(a.aktenzeichen)}</p>
                 <ol>
-                  {pruefantwort(a.state).map((l) => (
+                  {pruefantwort(a.state, lang).map((l) => (
                     <li key={l}>{l}</li>
                   ))}
                 </ol>
                 <p className="bn-anfrage-fuss">
-                  Beantwortet allein aus der Akte,{" "}
-                  {datum(new Date().toISOString())}. Camunda wurde nicht
-                  gefragt.
+                  {t.beantwortet(datum(new Date().toISOString(), lang))}
                 </p>
                 <button type="button" onClick={() => setAnfrage(false)}>
-                  Schließen
+                  {t.schliessen}
                 </button>
               </div>
             )}
@@ -420,17 +531,16 @@ export function Stage({
                   state={a.state}
                   frischeEntscheidungen={frisch}
                   kompakt
+                  lang={lang}
                 />
               </div>
             ) : (
-              <p className="bn-hinweis">
-                Die Akte entsteht mit dem ersten exportierten Record …
-              </p>
+              <p className="bn-hinweis">{t.akteEntsteht}</p>
             )}
           </section>
         </main>
       )}
-      <Ticker akte={a} />
+      <Ticker akte={a} lang={lang} />
     </div>
   );
 }
@@ -438,30 +548,25 @@ export function Stage({
 function Start({
   api,
   setPik,
+  lang,
 }: {
   api: StageApi;
   setPik: (k: string) => void;
+  lang: Lang;
 }) {
+  const t = TEXT[lang];
   const list = usePoll("akten", () => api.akten(), 3000);
   return (
     <main className="bn-start">
       <div className="bn-start-text">
-        <h1>Wer hat den Bauantrag freigegeben?</h1>
-        <p>
-          Camunda 8 orchestriert drei Freigaben. Ein Exporter schreibt jeden
-          Schritt als Operation in eine Verfahrensakte in Powerhouse. Dann wird
-          die Instanz in Camunda gelöscht, wie es Aufbewahrungsfristen, DSGVO
-          oder Aufräumjobs täglich tun. Die Frage des Prüfers bleibt
-          beantwortbar.
-        </p>
-        <p className="bn-taste">
-          Mit → oder Leertaste geht es zum nächsten Schritt.
-        </p>
+        <h1>{t.h1}</h1>
+        <p>{t.intro}</p>
+        <p className="bn-taste">{t.taste}</p>
       </div>
       <div className="bn-start-akten">
-        <h2>Bisherige Vorgänge</h2>
+        <h2>{t.bisher}</h2>
         {list.error && <p className="bn-fehler">{list.error}</p>}
-        {list.value?.length === 0 && <p>Noch keine Akten.</p>}
+        {list.value?.length === 0 && <p>{t.keine}</p>}
         <ul>
           {list.value?.map((x) => (
             <li key={x.documentId}>
@@ -472,10 +577,7 @@ function Start({
                 }
               >
                 <b>{x.aktenzeichen ?? x.processInstanceKey}</b>
-                <span>
-                  {x.status.toLowerCase()}
-                  {x.engineGeloescht ? ", in Camunda gelöscht" : ""}
-                </span>
+                <span>{t.status(x.status, x.engineGeloescht)}</span>
               </button>
             </li>
           ))}

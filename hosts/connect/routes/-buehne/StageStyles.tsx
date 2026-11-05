@@ -29,17 +29,18 @@ const CSS = `
 .bn-buehne button:focus-visible, .bn-buehne a:focus-visible { outline: 3px solid #f2c94c; outline-offset: 2px; }
 
 .bn-kopf {
-  display: flex; align-items: center; gap: 24px;
+  display: flex; align-items: center; gap: 18px;
   padding: 14px 24px; color: #fff; flex-wrap: wrap;
 }
-.bn-marke { display: flex; flex-direction: column; min-width: 220px; }
+.bn-marke { display: flex; flex-direction: column; flex: 0 1 auto; max-width: 250px; }
 .bn-marke strong { font-size: 22px; letter-spacing: 0.01em; }
 .bn-marke span { font-size: 14px; color: #d3dade; }
-.bn-beats { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.bn-beats { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; min-width: 0; }
+@media (min-width: 1500px) { .bn-beats { flex-wrap: nowrap; } .bn-beat { flex: 0 1 auto; min-width: 0; } }
 .bn-beat {
   display: flex; align-items: center; gap: 10px; text-align: left;
   background: var(--bn-desk-hi); color: #e6ebee; border: 1px solid #6b7882;
-  border-radius: 6px; padding: 7px 12px 7px 8px; min-width: 150px;
+  border-radius: 6px; padding: 7px 10px 7px 8px; min-width: 120px; line-height: 1.25;
 }
 .bn-beat small { display: block; font-size: 12px; color: #b9c3c9; }
 .bn-beat-nr {
@@ -52,6 +53,9 @@ const CSS = `
 .bn-beat.erledigt .bn-beat-nr { background: #e6ebee; color: var(--bn-desk); }
 .bn-beat:disabled:not(.naechster) { cursor: default; }
 .bn-neu { background: transparent; color: #fff; border: 1px solid #8996a0; border-radius: 6px; padding: 7px 12px; }
+.bn-sprache { display: flex; border: 1px solid #8996a0; border-radius: 6px; overflow: hidden; }
+.bn-sprache button { background: transparent; color: #d3dade; border: 0; padding: 7px 10px; font-size: 14px; }
+.bn-sprache button.aktiv { background: #fff; color: var(--bn-ink); font-weight: 700; }
 .bn-fehlerband { background: var(--bn-red); color: #fff; padding: 8px 24px; }
 
 .bn-split, .bn-start { flex: 1; }
