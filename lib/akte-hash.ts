@@ -17,16 +17,16 @@ export type SealableEntscheidung = {
   elementId: string;
   aufgabe: string;
   akteur: string;
-  rolle: string | null;
+  rolle: string | null | undefined;
   entscheidung: string;
-  begruendung: string | null;
-  regel: string | null;
-  regelauswertungId: string | null;
+  begruendung: string | null | undefined;
+  regel: string | null | undefined;
+  regelauswertungId: string | null | undefined;
   vorherigerZustand: string;
   vierAugenErfuellt: boolean;
   entschiedenAm: string;
   logPosition: string;
-  vorgaengerHash: string | null;
+  vorgaengerHash: string | null | undefined;
 };
 
 /** The exact text that is hashed: a JSON array in a fixed field order. */
