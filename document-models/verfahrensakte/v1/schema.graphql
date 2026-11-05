@@ -1,0 +1,255 @@
+scalar Unknown
+scalar DateTime
+scalar Address
+scalar AttachmentRef
+scalar Amount_Tokens
+scalar EthereumAddress
+scalar EmailAddress
+scalar Amount_Percentage
+scalar Date
+scalar URL
+scalar Amount_Money
+scalar OLabel
+scalar Currency
+scalar PHID
+scalar OID
+scalar Amount_Fiat
+scalar Amount_Currency
+scalar Amount_Crypto
+scalar Amount
+scalar Upload
+
+enum VerfahrensStatus {
+  ANGELEGT
+  LAUFEND
+  ABGESCHLOSSEN
+  ABGELEHNT
+  ABGEBROCHEN
+}
+enum AufgabenStatus {
+  OFFEN
+  ZUGEWIESEN
+  ERLEDIGT
+}
+
+type EngineReferenz {
+  processInstanceKey: String!
+  processDefinitionKey: String
+  bpmnProcessId: String!
+  version: Int
+  partitionId: Int!
+  tenantId: String
+}
+
+type Variable {
+  id: OID!
+  name: String!
+  wert: String!
+  geaendertAm: DateTime!
+  logPosition: String!
+}
+
+type RegelTreffer {
+  regelId: String!
+  regelIndex: Int!
+}
+
+type RegelEingabe {
+  name: String!
+  wert: String!
+}
+
+type Regelauswertung {
+  id: OID!
+  decisionId: String!
+  decisionName: String
+  decisionVersion: Int
+  ergebnis: String!
+  treffer: [RegelTreffer!]!
+  eingaben: [RegelEingabe!]!
+  ausgewertetAm: DateTime!
+  logPosition: String!
+}
+
+type Aufgabe {
+  id: OID!
+  userTaskKey: String!
+  elementId: String!
+  name: String!
+  kandidatengruppen: [String!]!
+  regel: String
+  status: AufgabenStatus!
+  zugewiesenAn: String
+  erstelltAm: DateTime!
+  zustandBeiVorlage: String!
+}
+
+type Entscheidung {
+  id: OID!
+  schritt: Int!
+  userTaskKey: String!
+  elementId: String!
+  aufgabe: String!
+  akteur: String!
+  rolle: String
+  entscheidung: String!
+  begruendung: String
+  regel: String
+  regelauswertungId: OID
+  vorherigerZustand: String!
+  vierAugenErfuellt: Boolean!
+  entschiedenAm: DateTime!
+  logPosition: String!
+  vorgaengerHash: String
+  hash: String!
+}
+
+type Ereignis {
+  id: OID!
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+type EngineLoeschung {
+  festgestelltAm: DateTime!
+  quelle: String!
+  hinweis: String
+}
+
+type VerfahrensakteState {
+  aktenzeichen: String
+  vorhaben: String
+  status: VerfahrensStatus!
+  engine: EngineReferenz
+  eroeffnetAm: DateTime
+  abgeschlossenAm: DateTime
+  ergebnis: String
+  variablen: [Variable!]!
+  regelauswertungen: [Regelauswertung!]!
+  aufgaben: [Aufgabe!]!
+  entscheidungen: [Entscheidung!]!
+  ereignisse: [Ereignis!]!
+  engineLoeschung: EngineLoeschung
+}
+
+# engine-export
+
+input OpenCaseInput {
+  processInstanceKey: String!
+  processDefinitionKey: String
+  bpmnProcessId: String!
+  version: Int
+  tenantId: String
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordVariableInput {
+  name: String!
+  wert: String!
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordRuleEvaluationTrefferInput {
+  regelId: String!
+  regelIndex: Int!
+}
+
+input RecordRuleEvaluationEingabeInput {
+  name: String!
+  wert: String!
+}
+
+input RecordRuleEvaluationInput {
+  id: OID!
+  decisionId: String!
+  decisionName: String
+  decisionVersion: Int
+  ergebnis: String!
+  treffer: [RecordRuleEvaluationTrefferInput!]!
+  eingaben: [RecordRuleEvaluationEingabeInput!]!
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordTaskCreatedInput {
+  userTaskKey: String!
+  elementId: String!
+  name: String!
+  kandidatengruppen: [String!]!
+  regel: String
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordTaskAssignedInput {
+  userTaskKey: String!
+  zugewiesenAn: String!
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordDecisionInput {
+  id: OID!
+  userTaskKey: String!
+  akteur: String!
+  entscheidung: String!
+  begruendung: String
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input CloseCaseInput {
+  status: VerfahrensStatus!
+  ergebnis: String
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordEngineEventInput {
+  partitionId: Int!
+  logPosition: String!
+  valueType: String!
+  intent: String!
+  zeitpunkt: DateTime!
+  zusammenfassung: String!
+}
+
+input RecordEngineDeletionInput {
+  festgestelltAm: DateTime!
+  quelle: String!
+  hinweis: String
+}

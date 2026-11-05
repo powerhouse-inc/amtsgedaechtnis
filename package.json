@@ -146,5 +146,8 @@
     "date-fns": "$date-fns",
     "rolldown": "$rolldown",
     "vite": "$vite"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0"
   }
 }
