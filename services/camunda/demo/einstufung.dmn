@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="einstufung-defs" name="Einstufung" namespace="http://powerhouse.inc/amtsgedaechtnis">
+  <decision id="einstufung" name="Antrag einstufen">
+    <decisionTable id="tbl" hitPolicy="FIRST">
+      <input id="in1" label="Betrag"><inputExpression id="ie1" typeRef="number"><text>betrag</text></inputExpression></input>
+      <output id="out1" label="Stufe" name="stufe" typeRef="string" />
+      <rule id="r1"><inputEntry id="r1i"><text>&lt; 1000</text></inputEntry><outputEntry id="r1o"><text>"einfach"</text></outputEntry></rule>
+      <rule id="r2"><inputEntry id="r2i"><text>&gt;= 1000</text></inputEntry><outputEntry id="r2o"><text>"vertieft"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

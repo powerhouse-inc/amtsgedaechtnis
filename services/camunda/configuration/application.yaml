@@ -1,0 +1,60 @@
+# Camunda 8.10 lightweight orchestration (Zeebe + Operate + Tasklist) with H2 secondary storage,
+# derived from the official docker-compose distribution's configuration/application-h2.yaml.
+# Demo only: basic auth demo/demo, unprotected API, authorizations disabled.
+management.endpoints.configprops.show-values: always
+
+# host networking: keep everything on loopback
+server:
+  address: 127.0.0.1 # REST API + web apps, port 8080
+management:
+  server:
+    address: 127.0.0.1 # actuator, port 9600
+
+camunda:
+  api:
+    grpc:
+      address: 127.0.0.1 # gateway, port 26500
+  cluster:
+    network:
+      host: 127.0.0.1 # internal 26501/26502
+  backup:
+    webapps:
+      enabled: false
+  system:
+    cpu-thread-count: "3"
+    io-thread-count: "3"
+  security:
+    authentication:
+      method: "basic"
+      unprotectedApi: true
+    authorizations:
+      enabled: false
+    initialization:
+      users:
+        - username: "demo"
+          password: "demo"
+          name: "Demo User"
+          email: "demo@demo.com"
+      defaultRoles.admin.users:
+        - "demo"
+  data:
+    secondary-storage:
+      type: rdbms
+      rdbms:
+        url: jdbc:h2:file:./camunda-data/h2db
+        username: sa
+        password:
+        flushInterval: PT0.5S
+        queueSize: 1000
+    exporters:
+      amtsgedaechtnis:
+        class-name: inc.powerhouse.amtsgedaechtnis.exporter.PowerhouseExporter
+        jar-path: /usr/local/camunda/exporters/amtsgedaechtnis-exporter.jar
+        args:
+          url: "${AMTSGEDAECHTNIS_INGEST_URL:http://127.0.0.1:7633/graphql/amtsgedaechtnis-api}"
+          batchSize: 50
+          flushIntervalMs: 300
+          maxBufferSize: 5000
+          bpmnProcessIds: "${AMTSGEDAECHTNIS_BPMN_PROCESS_IDS:}"
+  mcp:
+    enabled: true
