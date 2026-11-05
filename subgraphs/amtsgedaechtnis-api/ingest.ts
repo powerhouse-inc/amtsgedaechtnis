@@ -20,6 +20,23 @@ import {
   type ZeebeRecord,
 } from "../../lib/zeebe/translate.js";
 
+/**
+ * Zeebe keys are (partitionId << 51) | counter: from partition 4 on they pass
+ * 2^53 and JSON.parse would round them. Unsafe integers stay exact, as text.
+ */
+export function parseRecord(text: string): ZeebeRecord {
+  return JSON.parse(
+    text,
+    (_key, value: unknown, context?: { source?: string }) =>
+      typeof value === "number" &&
+      !Number.isSafeInteger(value) &&
+      Number.isInteger(value) &&
+      context?.source
+        ? context.source
+        : value,
+  ) as ZeebeRecord;
+}
+
 export type AkteStore = {
   /** All Akten that exist, as processInstanceKey → documentId. */
   scan(): Promise<Map<string, string>>;
@@ -146,7 +163,7 @@ export class Ingestor {
     for (const text of raw) {
       let record: ZeebeRecord;
       try {
-        record = JSON.parse(text) as ZeebeRecord;
+        record = parseRecord(text);
       } catch {
         result.ignored++;
         continue;
@@ -200,8 +217,8 @@ export class Ingestor {
         result.rejected += errors.length;
         for (const e of errors) this.options.log?.(`Akte ${id}: ${e}`);
       } catch (err) {
-        // Shadow may now be ahead of the reactor: reload next time.
-        this.shadow.delete(id);
+        // Shadows of this batch may now be ahead of the reactor: reload all.
+        this.invalidate();
         throw err;
       }
       result.documents.push(id);

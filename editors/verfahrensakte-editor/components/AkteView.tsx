@@ -24,7 +24,8 @@ import {
 /** Re-verifies the hash chain in the browser (WebCrypto). */
 export function useKettenpruefung(entscheidungen: Entscheidung[]) {
   const [check, setCheck] = useState<ChainCheck | null>(null);
-  const key = entscheidungen.map((e) => e.hash).join();
+  // every field, not just the hashes: a changed field must re-run the check
+  const key = JSON.stringify(entscheidungen);
   useEffect(() => {
     let live = true;
     verifyChain(entscheidungen, webCryptoSha256)

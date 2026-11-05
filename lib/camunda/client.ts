@@ -182,10 +182,14 @@ export class CamundaClient {
   }
 
   async assign(userTaskKey: string, assignee: string): Promise<void> {
-    await this.call("POST", `/user-tasks/${userTaskKey}/assignment`, {
-      assignee,
-      allowOverride: true,
-    });
+    await this.call(
+      "POST",
+      `/user-tasks/${encodeURIComponent(userTaskKey)}/assignment`,
+      {
+        assignee,
+        allowOverride: true,
+      },
+    );
   }
 
   async complete(
@@ -193,10 +197,14 @@ export class CamundaClient {
     variables: Record<string, unknown>,
     action?: string,
   ): Promise<void> {
-    await this.call("POST", `/user-tasks/${userTaskKey}/completion`, {
-      variables,
-      ...(action ? { action } : {}),
-    });
+    await this.call(
+      "POST",
+      `/user-tasks/${encodeURIComponent(userTaskKey)}/completion`,
+      {
+        variables,
+        ...(action ? { action } : {}),
+      },
+    );
   }
 
   /** Irreversible. Only completed or terminated instances can be deleted. */

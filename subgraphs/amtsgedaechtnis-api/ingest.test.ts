@@ -17,11 +17,14 @@ const run = readFileSync(join(SAMPLES, "full-run.jsonl"), "utf8")
 function memoryStore() {
   const docs = new Map<string, VerfahrensakteDocument>();
   let n = 0;
+  const named = new Map<string, string>();
   const executed: VerfahrensakteAction[][] = [];
   const store: AkteStore = {
-    scan: async () => new Map(),
-    create: async () => {
+    // like the reactor scan: by engine reference, else by the Akte's name
+    scan: async () => new Map([...named].map(([id, pik]) => [pik, id])),
+    create: async (pik) => {
       const id = `doc-${++n}`;
+      named.set(id, pik);
       docs.set(id, utils.createDocument());
       return id;
     },

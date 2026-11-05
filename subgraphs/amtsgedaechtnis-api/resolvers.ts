@@ -15,9 +15,12 @@ import {
   camundaConfigFromEnv,
 } from "../../lib/camunda/client.js";
 import { Ingestor } from "./ingest.js";
-import { listAkten, reactorStore, scanIndex } from "./store.js";
+import { listAkten, reactorStore } from "./store.js";
 
 export const PROCESS_ID = "baugenehmigung";
+
+/** Camunda keys are decimal integers; anything else never reaches a URL. */
+const KEY = /^\d{1,20}$/;
 
 const errorText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
@@ -85,9 +88,10 @@ export const getResolvers = (
   ) {
     let id = args.documentId ?? null;
     if (!id && args.processInstanceKey) {
-      id =
-        (await scanIndex(ctx.clients.read)).get(args.processInstanceKey) ??
-        null;
+      id = await deps.ingestor.documentFor(
+        args.processInstanceKey,
+        reactorStore(ctx.clients),
+      );
     }
     if (!id) return null;
     try {
@@ -216,6 +220,8 @@ export const getResolvers = (
           ergebnis?: string | null;
         },
       ) => {
+        if (!KEY.test(args.userTaskKey))
+          return FAIL("Ungültiger Aufgabenschlüssel");
         try {
           await deps.camunda.assign(args.userTaskKey, args.akteur);
           const variables: Record<string, unknown> = {
@@ -240,10 +246,16 @@ export const getResolvers = (
         ctx: Context,
       ) => {
         const key = args.processInstanceKey;
+        if (!KEY.test(key)) return FAIL("Ungültiger Instanzschlüssel");
+        // Only instances of the demo process that already have an Akte.
+        if (!(await findAkte(ctx, { processInstanceKey: key })))
+          return FAIL(`Zur Instanz ${key} gibt es keine Verfahrensakte`);
         const started = deps.now().getTime();
         try {
           const inst = await deps.camunda.getInstance(key);
           if (!inst) return FAIL(`Camunda kennt die Instanz ${key} nicht`);
+          if (inst.processDefinitionId !== PROCESS_ID)
+            return FAIL(`Instanz ${key} gehört nicht zu ${PROCESS_ID}`);
           if (inst.state === "ACTIVE")
             return FAIL(
               "Camunda löscht nur abgeschlossene oder abgebrochene Instanzen",
