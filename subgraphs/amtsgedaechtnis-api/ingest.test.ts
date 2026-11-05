@@ -96,7 +96,9 @@ describe("Ingestor on a real Camunda 8.10.8 run", () => {
     expect(r.translated).toBe(0);
     expect(r.ignored).toBe(run.length + 1);
     expect(r.lastPosition).toBe(
-      String(Math.max(...run.map((l) => JSON.parse(l).position))),
+      String(
+        Math.max(...run.map((l) => (JSON.parse(l) as { position: number }).position)),
+      ),
     );
   });
 

@@ -13,7 +13,13 @@
     }
   ],
   "apps": [],
-  "editors": [],
+  "editors": [
+    {
+      "id": "verfahrensakte-editor",
+      "name": "Verfahrensakte Editor",
+      "documentTypes": ["amtsgedaechtnis/verfahrensakte"]
+    }
+  ],
   "processors": [],
   "subgraphs": [
     {

@@ -39,8 +39,13 @@ export type AkteContext = {
 
 export const EMPTY_CONTEXT: AkteContext = { variablen: [], entscheidungen: [] };
 
-const str = (v: unknown): string | null =>
-  v === undefined || v === null || v === "" ? null : String(v);
+function str(v: unknown): string | null {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean" || typeof v === "bigint")
+    return String(v);
+  return JSON.stringify(v);
+}
 
 const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -106,7 +111,7 @@ export function variableAt(ctx: AkteContext, path: string): unknown {
 export function resolveTemplate(template: string, ctx: AkteContext): string {
   return template.replace(/\{([\w.]+)\}/g, (_m, path: string) => {
     const v = variableAt(ctx, path);
-    return v === undefined || v === null ? `{${path}}` : String(v);
+    return str(v) ?? `{${path}}`;
   });
 }
 
@@ -289,7 +294,9 @@ export function translate(
       if (r.intent === "CREATED") {
         const headers = obj(v.customHeaders);
         const regel = str(headers.regel);
-        const groups = arr(v.candidateGroupsList).map(String);
+        const groups = arr(v.candidateGroupsList)
+          .map(str)
+          .filter((g): g is string => g !== null);
         return [
           recordTaskCreated({
             userTaskKey,
