@@ -91,9 +91,31 @@ export class Ingestor {
     return id !== null && ids.includes(id);
   }
 
-  private async akte(pik: string, store: AkteStore) {
+  /**
+   * A process start for a key whose Akte was opened at another time is a new
+   * engine life (Camunda wiped and restarted: keys and positions start over).
+   * An exporter replay of the same start has the identical timestamp.
+   */
+  private async isNewLife(pik: string, record: ZeebeRecord, store: AkteStore) {
+    if (
+      record.valueType !== "PROCESS_INSTANCE" ||
+      record.intent !== "ELEMENT_ACTIVATING" ||
+      record.value.bpmnElementType !== "PROCESS"
+    )
+      return false;
     const index = await this.loadIndex(store);
-    let id = index.get(pik);
+    const id = index.get(pik);
+    if (!id) return false;
+    const { doc } = await this.akte(pik, store);
+    const opened = doc.state.global.eroeffnetAm;
+    return (
+      opened != null && opened !== new Date(record.timestamp).toISOString()
+    );
+  }
+
+  private async akte(pik: string, store: AkteStore, fresh = false) {
+    const index = await this.loadIndex(store);
+    let id = fresh ? undefined : index.get(pik);
     if (!id) {
       id = await store.create(pik);
       index.set(pik, id);
@@ -143,7 +165,9 @@ export class Ingestor {
         result.ignored++;
         continue;
       }
-      const { id, doc } = await this.akte(pik, store);
+      const fresh = await this.isNewLife(pik, record, store);
+      if (fresh) await this.flush(pending, store, result);
+      const { id, doc } = await this.akte(pik, store, fresh);
       const s = doc.state.global;
       const actions = translate(record, {
         variablen: s.variablen,
@@ -158,6 +182,18 @@ export class Ingestor {
       result.translated++;
     }
 
+    await this.flush(pending, store, result);
+    result.documents = [...new Set(result.documents)];
+    result.lastPosition = maxPosition === null ? null : maxPosition.toString();
+    return result;
+  }
+
+  /** Writes the pending actions, per document in record order, then clears them. */
+  private async flush(
+    pending: Map<string, VerfahrensakteAction[]>,
+    store: AkteStore,
+    result: IngestResult,
+  ) {
     for (const [id, actions] of pending) {
       try {
         const errors = await store.execute(id, actions);
@@ -170,7 +206,6 @@ export class Ingestor {
       }
       result.documents.push(id);
     }
-    result.lastPosition = maxPosition === null ? null : maxPosition.toString();
-    return result;
+    pending.clear();
   }
 }

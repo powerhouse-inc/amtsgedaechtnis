@@ -97,7 +97,9 @@ describe("Ingestor on a real Camunda 8.10.8 run", () => {
     expect(r.ignored).toBe(run.length + 1);
     expect(r.lastPosition).toBe(
       String(
-        Math.max(...run.map((l) => (JSON.parse(l) as { position: number }).position)),
+        Math.max(
+          ...run.map((l) => (JSON.parse(l) as { position: number }).position),
+        ),
       ),
     );
   });
@@ -125,5 +127,25 @@ describe("Ingestor on a real Camunda 8.10.8 run", () => {
     const s = [...docs.values()][0].state.global;
     expect(s.engineLoeschung).not.toBeNull();
     expect(s.engine).not.toBeNull();
+  });
+  it("opens a new Akte when a wiped engine reuses an instance key", async () => {
+    const { store, docs } = memoryStore();
+    const ingestor = new Ingestor();
+    await ingestor.ingest(run, store);
+    // Camunda wiped and restarted: same keys and positions, later timestamps
+    const later = run.map((l) => {
+      const r = JSON.parse(l) as { timestamp: number };
+      r.timestamp += 86_400_000;
+      return JSON.stringify(r);
+    });
+    await ingestor.ingest(later, store);
+    expect(docs.size).toBe(2);
+    const [first, second] = [...docs.values()].map((d) => d.state.global);
+    expect(first.entscheidungen).toHaveLength(1);
+    expect(second.entscheidungen).toHaveLength(1);
+    expect(second.eroeffnetAm! > first.eroeffnetAm!).toBe(true);
+    // a replay of the second life still lands in the second Akte
+    await ingestor.ingest(later, store);
+    expect(docs.size).toBe(2);
   });
 });

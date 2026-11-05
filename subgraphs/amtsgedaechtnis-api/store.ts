@@ -81,20 +81,30 @@ export async function listAkten(
   return out;
 }
 
+/**
+ * processInstanceKey → document id. After a Camunda wipe a key can belong to
+ * several Akten (one per engine life); the most recently opened one wins.
+ */
 export async function scanIndex(
   read: ReadClient,
 ): Promise<Map<string, string>> {
   const index = new Map<string, string>();
+  const opened = new Map<string, string>();
   for (const { documentId, name } of await listAkten(read)) {
     let pik: string | null = null;
+    let at = "";
     try {
       const doc = await read.get<VerfahrensakteDocument>(documentId);
       pik = doc.state.global.engine?.processInstanceKey ?? null;
+      at = doc.state.global.eroeffnetAm ?? "";
     } catch {
       pik = null;
     }
     pik ??= NAME_PIK.exec(name)?.[1] ?? null;
-    if (pik) index.set(pik, documentId);
+    if (pik && at >= (opened.get(pik) ?? "")) {
+      index.set(pik, documentId);
+      opened.set(pik, at);
+    }
   }
   return index;
 }

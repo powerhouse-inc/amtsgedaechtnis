@@ -84,7 +84,11 @@
     "vetra": "ph-cli vetra",
     "mcp": "ph-cli mcp",
     "service-startup": "bash ./node_modules/@powerhousedao/ph-cli/dist/scripts/service-startup.sh",
-    "service-unstartup": "bash ./node_modules/@powerhousedao/ph-cli/dist/scripts/service-unstartup.sh"
+    "service-unstartup": "bash ./node_modules/@powerhousedao/ph-cli/dist/scripts/service-unstartup.sh",
+    "demo:up": "tsx scripts/demo.ts up",
+    "demo:reset": "tsx scripts/demo.ts reset",
+    "demo:e2e": "tsx scripts/demo-e2e.ts",
+    "exporter:build": "bash exporter/build.sh"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
