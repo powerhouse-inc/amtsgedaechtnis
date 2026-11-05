@@ -1,6 +1,6 @@
 # Amtsgedächtnis — Camunda 8 forgets, the Verwaltungsakte does not
 
-Date: 2026-11-05 · Status: built in one autonomous session (Frank away; all calls below marked _[call]_ are mine, not agreed).
+Date: 2026-11-05 · Status: BUILT 2026-11-05 (e2e green, videos recorded) in one autonomous session (Frank away; all calls below marked _[call]_ are mine, not agreed).
 
 ## Intent
 

@@ -98,6 +98,13 @@ entstehen. Es gibt keinen Backfill. Wer ihn heute einschaltet, hat gestern schon
   it's no longer needed.“
 - Camunda 8 SaaS: Orchestration-Cluster-Historie standardmäßig 30 Tage.
 
+## Videos
+
+Aufgezeichnet am 2026-11-05 gegen den echten Stack (Bühne + echtes Operate vor/nach der Löschung,
+Untertitel im Bild, ~65 s): `~/Downloads/2026-11-05-amtsgedaechtnis-camunda-demo-de.mp4` und `…-en.mp4`.
+Die Aufnahme lief mit Playwright (Chromium headless, 1920×1080); Operate-Login vorab im selben Tab,
+dann weggeschnitten.
+
 ## Aufräumen
 
 `pnpm demo:reset` — Camunda vergisst alles (`docker compose down -v`). Die Akten in Powerhouse
