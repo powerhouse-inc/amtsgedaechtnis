@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Amtsgedächtnis — Camunda 8 integration demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+  :root { --ink:#1e252b; --soft:#5a646c; --stamp:#2b4c9b; --folder:#cfdcc9; --rule:#d9ddd6; --red:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--ink); font-family:"Atkinson Hyperlegible", system-ui, sans-serif; font-size:9.6pt; line-height:1.45; }
+  h1 { font-family:"Source Serif 4", Georgia, serif; font-size:24pt; line-height:1.1; margin:0 0 4pt; font-weight:700; }
+  h2 { font-family:"Source Serif 4", Georgia, serif; font-size:13pt; margin:14pt 0 5pt; padding-top:6pt; border-top:1px solid var(--rule); font-weight:600; break-after:avoid; }
+  p { margin:0 0 6pt; }
+  ul, ol { margin:0 0 6pt; padding-left:14pt; }
+  li { margin-bottom:2.5pt; }
+  code, pre { font-family:"DejaVu Sans Mono", ui-monospace, monospace; font-size:8.2pt; }
+  pre { background:#f3f5f2; border:1px solid var(--rule); padding:7pt 9pt; margin:4pt 0 8pt; white-space:pre-wrap; break-inside:avoid; }
+  .kopf { display:flex; justify-content:space-between; align-items:flex-end; gap:12pt; border-bottom:3px double var(--stamp); padding-bottom:8pt; margin-bottom:10pt; }
+  .kopf .meta { text-align:right; color:var(--soft); font-size:8.6pt; white-space:nowrap; }
+  .pitch { font-family:"Source Serif 4", Georgia, serif; font-size:12.5pt; line-height:1.4; margin:0 0 8pt; }
+  .sub { color:var(--soft); font-size:10pt; margin-bottom:6pt; }
+  figure { margin:6pt 0 4pt; break-inside:avoid; }
+  figure img { width:100%; border:1px solid var(--rule); display:block; }
+  figcaption { font-size:8.4pt; color:var(--soft); margin-top:3pt; }
+  .zwei { display:grid; grid-template-columns:1fr 1fr; gap:10pt 16pt; }
+  .box { background:var(--folder); border-radius:2pt 9pt 2pt 2pt; padding:8pt 10pt; break-inside:avoid; }
+  .box h3 { margin:0 0 4pt; font-size:10pt; }
+  table { width:100%; border-collapse:collapse; margin:4pt 0 8pt; font-size:9pt; break-inside:avoid; }
+  th, td { text-align:left; vertical-align:top; padding:3.5pt 6pt; border-bottom:1px solid var(--rule); }
+  th { font-weight:700; background:#f3f5f2; }
+  .beat { display:grid; grid-template-columns:20pt 1fr; gap:4pt 6pt; margin-bottom:5pt; break-inside:avoid; }
+  .nr { width:17pt; height:17pt; border:1.5px solid var(--stamp); color:var(--stamp); border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:9pt; }
+  .hinweis { border-left:3px solid var(--stamp); background:rgba(43,76,155,.07); padding:6pt 9pt; margin:6pt 0 8pt; break-inside:avoid; }
+  .warn { border-left-color:var(--red); background:rgba(179,38,30,.06); }
+  .fuss { margin-top:12pt; color:var(--soft); font-size:8pt; border-top:1px solid var(--rule); padding-top:5pt; }
+  strong { font-weight:700; }
+</style>
+</head>
+<body>
+
+<div class="kopf">
+  <div>
+    <h1>Amtsgedächtnis</h1>
+    <div class="sub">Camunda 8 integration demo · Powerhouse</div>
+  </div>
+  <div class="meta">Tech demo summary<br>5 November 2026</div>
+</div>
+
+<p class="pitch">Camunda may delete a process instance, but every decision is already preserved in a Powerhouse record: who approved, when, under which rule, and what the state was before.</p>
+
+<figure>
+  <img src="moneyshot.png" alt="Demo stage after deletion: Camunda shows 404 on the left; the Powerhouse case file answers the auditor's question on the right">
+  <figcaption>The final demo screen. Left: Camunda after the deletion (404). Right: the auditor's question answered from the Powerhouse record alone, with the hash chain intact.</figcaption>
+</figure>
+
+<h2>The problem it answers</h2>
+<p>German public-sector BPMN integrators (Holisticon, WDW eLab; Ritense in the Netherlands) run human approval workflows in Camunda. When an auditor asks two years later <em>“who approved application #4471, when, under which rule, and what was the state before?”</em>, the honest answer today is “only if we stored it somewhere else.” The reasons:</p>
+<ul>
+  <li><strong>SaaS:</strong> Camunda 8 SaaS deletes history after 30 days by default.</li>
+  <li><strong>Self-managed:</strong> Zeebe deletes data it no longer needs when no exporter is configured.</li>
+  <li><strong>Deliberate deletion:</strong> instances are also deleted on purpose (GDPR erasure, cleanup, migration). <code>POST /v2/process-instances/{key}/deletion</code> is irreversible.</li>
+</ul>
+<p>The demo does not claim that Camunda orchestrates badly. It adds the decision record that the engine is not designed to keep.</p>
+
+<h2>How it works</h2>
+<pre>Camunda 8.10.8 (self-managed, Docker)              Powerhouse reactor
+ Zeebe broker ─ PowerhouseExporter (Java jar) ──▶ subgraph amtsgedaechtnis-api
+   every engine event, acked only after              ingestZeebeRecords
+   Powerhouse accepted it                             → translator → typed operations
+ REST API v2 ◀── bridge calls ── stage page            → one "Verfahrensakte" (case file)
+                                                         per process instance</pre>
+<div class="zwei">
+  <div>
+    <p><strong>Exporter.</strong> A Java component inside Camunda's broker, built on Camunda's open-source exporter interface (Apache-2.0). It filters the relevant events, sends them in batches, and confirms them to Camunda only after Powerhouse accepted them. Filtered events are confirmed too, so Camunda's log cleanup never stalls. When its buffer is full it applies backpressure instead of dropping data.</p>
+    <p><strong>Hash chain.</strong> Every decision is sealed with SHA-256 together with the previous decision's seal. The browser recomputes the chain independently, so any edit shows up as a broken chain.</p>
+  </div>
+  <div>
+    <p><strong>The record.</strong> One Powerhouse document per process instance. It keeps the process variables; each decision-table evaluation with the matched rule row and its inputs; each task with the state shown to the official at that moment; each decision with actor, timestamp, rule, justification, prior state and a four-eyes check; every exported engine event; and a note recording when the engine deleted the instance.</p>
+    <p><strong>Robust against duplicates.</strong> Every operation carries the engine's partition and log position; a position already seen is ignored. Re-sends after a restart change nothing. If Camunda is wiped and reuses instance keys, a new record is opened.</p>
+  </div>
+</div>
+
+<div class="box">
+  <h3>Scenario: Berlin building permit (invented people)</h3>
+  A decision table picks the procedure type: simplified procedure under § 63 BauO Bln, or full procedure under § 64. Three approvals follow: completeness check by Sabine Kühn (case officer), building-code review by Dr. Tarek Okafor (building control), permit sign-off by Miriam Hoffmann (head of office).
+</div>
+
+<div class="hinweis"><strong>Strongest moment:</strong> on deletion, Camunda emits a <code>HISTORY_DELETION</code> event straight away. It reaches the record about 8 s <em>before</em> Operate itself shows the instance as gone.</div>
+
+<h2>The 55-second demo</h2>
+<p>Stage page: <code>http://localhost:2633/buehne</code> (append <code>?lang=en</code> for English). → or Space moves to the next step.</p>
+<div class="beat"><div class="nr">1</div><div><strong>Dispatch.</strong> Submit the application, then three approvals. The left side shows the live Camunda state; each approval appears on the right as a numbered sheet with a stamp.</div></div>
+<div class="beat"><div class="nr">2</div><div><strong>Destroy.</strong> The instance is deleted in Camunda, with Camunda's own docs quote “Deletion is irreversible.” on screen.</div></div>
+<div class="beat"><div class="nr">3</div><div><strong>Replay.</strong> The Camunda side shows “404”. The auditor's question is answered from the record alone, and the chain check reads “intact”.</div></div>
+<div class="hinweis"><strong>Say on camera:</strong> the exporter only sees events produced after it is configured. There is no backfill: turn it on today, and yesterday is already gone.</div>
+
+<figure>
+  <img src="approved.png" alt="Demo stage after three approvals: Camunda element states on the left, stamped decision sheets on the right">
+  <figcaption>After the three approvals: live Camunda element states on the left; on the right, each decision as a sheet with stamp, rule, justification and seal.</figcaption>
+</figure>
+
+<h2>Run it</h2>
+<pre>cd ~/projects/amtsgedaechtnis
+pnpm install
+pnpm demo:up      # builds the exporter if needed, starts Powerhouse and Camunda, deploys the process
+pnpm demo:e2e     # runs all three beats without a browser and checks them (~12 s)
+pnpm demo:reset   # wipes Camunda; the records stay</pre>
+<p>Operate and Tasklist: <code>http://127.0.0.1:8080</code> (login demo/demo). Requirements: Docker, Node 24, pnpm.</p>
+
+<h2>Deliverables</h2>
+<table>
+  <tr><th style="width:24%">What</th><th>Where</th></tr>
+  <tr><td>Code</td><td><code>~/projects/amtsgedaechtnis</code>, committed on local <code>master</code>, not pushed, no remote</td></tr>
+  <tr><td>Videos (~65 s each)</td><td><code>~/Downloads/2026-11-05-amtsgedaechtnis-camunda-demo-de.mp4</code><br><code>~/Downloads/2026-11-05-amtsgedaechtnis-camunda-demo-en.mp4</code> (English UI); both show the real Operate before and after deletion</td></tr>
+  <tr><td>Docs</td><td><code>README.md</code> (layout, checks, limitations) · <code>docs/DEMO.md</code> (German presenter script, answers to likely questions) · <code>docs/superpowers/specs/2026-11-05-amtsgedaechtnis-design.md</code> (design)</td></tr>
+  <tr><td>Languages</td><td>Stage page with DE/EN toggle; the editor in Connect follows the browser language</td></tr>
+</table>
+
+<div class="zwei">
+  <div>
+    <h2>Verified</h2>
+    <ul>
+      <li>31 TypeScript tests pass; record logic at 100% coverage. One test replays a real captured Camunda run.</li>
+      <li>22 JUnit tests pass for the exporter.</li>
+      <li>Type check and lint clean.</li>
+      <li>Full end-to-end run passes against the live stack, including a cold start from a wiped Camunda.</li>
+      <li>Independent code review: five findings fixed, including one security issue (the delete call is now limited to demo instances and validates keys); four documented below.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Real vs. simulated</h2>
+    <table>
+      <tr><th>Real</th><th>Simulated (DEMO)</th></tr>
+      <tr><td>Camunda engine, exporter, deletion, Powerhouse record, hash chain</td><td>The authority, the officials, the applicant (pseudonymised), the case data</td></tr>
+    </table>
+    <h2>Partner angle</h2>
+    <p>For an integrator, the exporter is a component they build once and resell into every regulated Camunda project. It doesn't replace anything they sell.</p>
+  </div>
+</div>
+
+<h2>Known limitations (before production)</h2>
+<ul>
+  <li><strong>Actor:</strong> the acting person is the task's assignee. The demo runs Camunda without login, so events carry no verified identity. Production would use Camunda Identity/OIDC plus signed Powerhouse operations.</li>
+  <li><strong>Exporter blocking:</strong> while Powerhouse is down, the exporter's network call blocks Camunda's own data export on that partition. Nothing is lost, but Operate lags.</li>
+  <li><strong>Silent gaps:</strong> an event the record rejects is still confirmed back to Camunda, so it could go missing without notice.</li>
+  <li><strong>Rule link:</strong> a decision links to the latest rule evaluation, which is correct only while there is one decision table per process.</li>
+  <li><strong>Not built:</strong> the SaaS variant (SaaS has no exporters; it would need a job worker or the Query API).</li>
+</ul>
+<div class="hinweis warn"><strong>Citations:</strong> § 63/§ 64 BauO Bln are solid. The “BauVorlV Bln” and four-eyes wording need a domain check before showing this to a building authority.</div>
+
+<div class="fuss">Sources for the Camunda behaviour: Camunda Docs, “Process instance deletion” (“Deletion is irreversible.”); Camunda REST API, “Delete process instance” (since 8.9); Camunda Docs, “Exporters”. All people, the authority and the case are invented for the demo.</div>
+
+</body>
+</html>
