@@ -98,6 +98,7 @@
     "@powerhousedao/host-core": "6.2.3-dev.94",
     "@powerhousedao/ph-cli": "6.2.3-dev.94",
     "@powerhousedao/reactor": "6.2.3-dev.94",
+    "@powerhousedao/reactor-api": "6.2.3-dev.94",
     "@powerhousedao/reactor-browser": "6.2.3-dev.94",
     "@powerhousedao/shared": "6.2.3-dev.94",
     "@powerhousedao/switchboard": "6.2.3-dev.94",
@@ -121,6 +122,7 @@
     "react-dom": "19.2.6",
     "rolldown": "1.0.2",
     "tailwindcss": "^4.1.16",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "8.0.14",
     "vitest": "5.0.3",
@@ -128,6 +130,7 @@
   },
   "peerDependencies": {
     "@powerhousedao/connect-core": "6.2.3-dev.94",
+    "@powerhousedao/reactor-api": "6.2.3-dev.94",
     "@powerhousedao/reactor-browser": "6.2.3-dev.94",
     "@tanstack/react-router": "^1.170.41",
     "document-model": "6.2.3-dev.94",

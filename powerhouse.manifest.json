@@ -15,6 +15,11 @@
   "apps": [],
   "editors": [],
   "processors": [],
-  "subgraphs": [],
+  "subgraphs": [
+    {
+      "id": "amtsgedaechtnis-api",
+      "name": "amtsgedaechtnis-api"
+    }
+  ],
   "config": []
 }
