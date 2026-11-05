@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="verfahrensart_defs" name="Verfahrensart (DEMO)" namespace="http://camunda.org/schema/1.0/dmn" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <decision id="verfahrensart" name="Verfahrensart bestimmen">
+    <decisionTable id="verfahrensart_tabelle" hitPolicy="FIRST">
+      <input id="in_sonderbau" label="Sonderbau">
+        <inputExpression id="in_sonderbau_expr" typeRef="boolean"><text>sonderbau</text></inputExpression>
+      </input>
+      <input id="in_gk" label="Gebäudeklasse">
+        <inputExpression id="in_gk_expr" typeRef="number"><text>gebaeudeklasse</text></inputExpression>
+      </input>
+      <output id="out_verfahren" label="Verfahren" name="verfahren" typeRef="string" />
+      <output id="out_rechtsgrundlage" label="Rechtsgrundlage" name="rechtsgrundlage" typeRef="string" />
+      <output id="out_pruefumfang" label="Prüfumfang" name="pruefumfang" typeRef="string" />
+      <rule id="regel_sonderbau">
+        <description>Sonderbauten: Baugenehmigungsverfahren mit vollem Prüfumfang</description>
+        <inputEntry id="r1_i1"><text>true</text></inputEntry>
+        <inputEntry id="r1_i2"><text>-</text></inputEntry>
+        <outputEntry id="r1_o1"><text>"Baugenehmigungsverfahren"</text></outputEntry>
+        <outputEntry id="r1_o2"><text>"§ 64 BauO Bln"</text></outputEntry>
+        <outputEntry id="r1_o3"><text>"voller Prüfumfang inkl. Bauordnungsrecht"</text></outputEntry>
+      </rule>
+      <rule id="regel_gk_1_3">
+        <description>Gebäudeklassen 1–3, kein Sonderbau</description>
+        <inputEntry id="r2_i1"><text>false</text></inputEntry>
+        <inputEntry id="r2_i2"><text>[1..3]</text></inputEntry>
+        <outputEntry id="r2_o1"><text>"Vereinfachtes Baugenehmigungsverfahren"</text></outputEntry>
+        <outputEntry id="r2_o2"><text>"§ 63 BauO Bln"</text></outputEntry>
+        <outputEntry id="r2_o3"><text>"Planungsrecht, beantragte Abweichungen"</text></outputEntry>
+      </rule>
+      <rule id="regel_gk_4_5">
+        <description>Gebäudeklassen 4–5, kein Sonderbau</description>
+        <inputEntry id="r3_i1"><text>false</text></inputEntry>
+        <inputEntry id="r3_i2"><text>[4..5]</text></inputEntry>
+        <outputEntry id="r3_o1"><text>"Vereinfachtes Baugenehmigungsverfahren"</text></outputEntry>
+        <outputEntry id="r3_o2"><text>"§ 63 BauO Bln"</text></outputEntry>
+        <outputEntry id="r3_o3"><text>"Planungsrecht, Abweichungen; bautechnische Nachweise geprüft"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI><dmndi:DMNDiagram id="dmn_diagram"><dmndi:DMNShape id="verfahrensart_di" dmnElementRef="verfahrensart"><dc:Bounds height="80" width="180" x="160" y="100" /></dmndi:DMNShape></dmndi:DMNDiagram></dmndi:DMNDI>
+</definitions>
