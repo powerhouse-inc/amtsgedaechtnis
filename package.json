@@ -155,6 +155,7 @@
     "vite": "$vite"
   },
   "dependencies": {
-    "@noble/hashes": "1.8.0"
+    "@noble/hashes": "1.8.0",
+    "@powerhousedao/knowledge-note": "1.0.54-dev.57"
   }
 }
