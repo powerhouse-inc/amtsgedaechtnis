@@ -22,6 +22,26 @@ Camunda 8.10.8 (docker, H2)                         Powerhouse (Switchboard :763
  REST /v2 :8080 ◀── bridge mutations ── Bühne (Connect route /buehne) · editor in Connect
 ```
 
+## Das Gedächtnis: the Knowledge Vault
+
+The Akte is the record of one case. The office's memory is a Knowledge Vault
+([`@powerhousedao/knowledge-note`](https://github.com/apeiron-M/bai-knowledge-note), installed as a package):
+**every decision becomes one knowledge note.**
+
+- Drive *Amtsgedächtnis · Wissen (DEMO)*, opened in Connect with the Knowledge Vault app (chat with
+  citations, search, topics, graph). Created on first use, with the app's folders and singletons.
+- One `bai/source` per Akte (`provenance.url = akte:<documentId>`), one `bai/knowledge-note` of type
+  `DECISION` per Entscheidung: title as one sentence, Vorhaben, Gebäudeklasse, Verfahren, rule and DMN hit,
+  four-eyes result, seal. Topics (`§ 63 BauO Bln`, `Gebäudeklasse 3`, the task, the decision) find similar cases.
+- Edges: note `DERIVED_FROM` its source; note `BUILDS_ON` the note of the previous decision (the Akte's hash
+  chain as a graph).
+- Notes arrive `IN_REVIEW`, authored by `amtsgedaechtnis/zeebe-export`. A person approves them in the vault;
+  the vault refuses self-approval, so a machine never makes its own notes canonical.
+- Written after every exporter batch (`ingestZeebeRecords`); the ack follows the Akte, a vault failure is logged
+  and made good on the next run. `mutation { amtsgedaechtnisApiGedaechtnisAbgleichen { quellen notizen fehler } }`
+  backfills all Akten; it is idempotent (key `akte:<id>#<entscheidung>` in the note's provenance).
+- Deterministic: no LLM in the ingest path. The vault's chat needs a model you choose (OpenRouter or local).
+
 ## Run it
 
 Needs Docker, Node 24, pnpm.
@@ -49,6 +69,8 @@ The presenter script (German) is [docs/DEMO.md](docs/DEMO.md); the design is
 | `processes/` | `baugenehmigung.bpmn` (3 Camunda user tasks with `titel`/`regel` headers, reject paths) and `verfahrensart.dmn` (§ 63 / § 64 BauO Bln) |
 | `document-models/verfahrensakte/` | The record: engine ref, variables, rule evaluations (matched rule ids), tasks with the state shown to the official, decisions (hash-chained, four-eyes check), timeline of every exported record, engine deletion note. Every engine op carries partition + log position → replays are no-ops |
 | `lib/zeebe/translate.ts` | Pure Zeebe record → typed action translation |
+| `lib/gedaechtnis/notiz.ts` | Pure Akte → `bai/source`, Entscheidung → `bai/knowledge-note` actions and relationships |
+| `subgraphs/amtsgedaechtnis-api/gedaechtnis*.ts` | Vault sync (serialised, idempotent) and the vault drive on the reactor |
 | `lib/akte-hash.ts` | Canonical form + SHA-256 seal (reducer: `@noble/hashes`; browser: WebCrypto) |
 | `subgraphs/amtsgedaechtnis-api/` | Ingest (serialised, shadow state via the model's own reducer, new Akte per engine life), Akten read side, Camunda bridge |
 | `editors/verfahrensakte-editor/` | The Akte in Connect: sheets, stamps, rule, prior state, chain check, printable Prüfbericht |

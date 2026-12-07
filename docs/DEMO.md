@@ -105,6 +105,13 @@ Untertitel im Bild, ~65 s): `~/Downloads/2026-11-05-amtsgedaechtnis-camunda-demo
 Die Aufnahme lief mit Playwright (Chromium headless, 1920×1080); Operate-Login vorab im selben Tab,
 dann weggeschnitten.
 
+Gedächtnis (Knowledge Vault), ebenfalls gegen den echten Stack, ~80 s:
+`~/Downloads/2026-11-05-amtsgedaechtnis-wissen-demo-de.mp4` und `…-en.mp4`. Bühne (neuer Fall, drei
+Entscheidungen, Löschung) → Knowledge Vault: die drei Notizen des Falls zur Prüfung, Notiz mit Regel,
+DMN-Treffer und Siegel, Freigabe durch eine Person (der Exporter darf nicht selbst freigeben) →
+CANONICAL, Hash-Ketten im Wissensgraph, Suche nach Präzedenzfällen. Bühne in 1920×1080, Vault in
+1440×810 aufgenommen und auf 1080p skaliert (lesbar).
+
 ## Aufräumen
 
 `pnpm demo:reset` — Camunda vergisst alles (`docker compose down -v`). Die Akten in Powerhouse
