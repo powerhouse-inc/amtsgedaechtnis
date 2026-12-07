@@ -14,6 +14,8 @@ import {
   CamundaHttpError,
   camundaConfigFromEnv,
 } from "../../lib/camunda/client.js";
+import { reactorVaultStore } from "./gedaechtnis-store.js";
+import { Gedaechtnis, type AkteRef } from "./gedaechtnis.js";
 import { Ingestor } from "./ingest.js";
 import { listAkten, reactorStore } from "./store.js";
 
@@ -28,6 +30,7 @@ const errorText = (err: unknown) =>
 export type ResolverDeps = {
   camunda: CamundaClient;
   ingestor: Ingestor;
+  gedaechtnis: Gedaechtnis;
   operateBase: string;
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
@@ -46,6 +49,7 @@ function envDeps(): ResolverDeps {
       bpmnProcessIds: ids,
       log: (m) => console.log(`[amtsgedaechtnis] ${m}`),
     }),
+    gedaechtnis: new Gedaechtnis((m) => console.log(`[amtsgedaechtnis] ${m}`)),
     operateBase: process.env.CAMUNDA_PUBLIC_URL ?? config.baseUrl,
     now: () => new Date(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -81,6 +85,17 @@ export const getResolvers = (
 ): Record<string, unknown> => {
   const deps: ResolverDeps = { ...envDeps(), ...overrides };
   void subgraph;
+
+  async function ladeAkten(ctx: Context, ids: string[]): Promise<AkteRef[]> {
+    const docs = await Promise.all(
+      ids.map((id) =>
+        ctx.clients.read.get<VerfahrensakteDocument>(id).catch(() => null),
+      ),
+    );
+    return docs
+      .filter((d): d is VerfahrensakteDocument => d !== null)
+      .map((d) => ({ id: d.header.id, state: d.state.global }));
+  }
 
   async function findAkte(
     ctx: Context,
@@ -182,7 +197,34 @@ export const getResolvers = (
         _p: unknown,
         args: { records: string[] },
         ctx: Context,
-      ) => deps.ingestor.ingest(args.records, reactorStore(ctx.clients)),
+      ) => {
+        const result = await deps.ingestor.ingest(
+          args.records,
+          reactorStore(ctx.clients),
+        );
+        // Ack follows the Akte, not the vault: a vault failure is logged and
+        // made good on the next ingest or Abgleich.
+        const gedaechtnis = await deps.gedaechtnis.sync(
+          await ladeAkten(ctx, result.documents),
+          reactorVaultStore(ctx.clients),
+        );
+        return { ...result, gedaechtnis };
+      },
+
+      amtsgedaechtnisApiGedaechtnisAbgleichen: async (
+        _p: unknown,
+        _a: unknown,
+        ctx: Context,
+      ) => {
+        deps.gedaechtnis.invalidate();
+        const ids = (await listAkten(ctx.clients.read)).map(
+          (a) => a.documentId,
+        );
+        return deps.gedaechtnis.sync(
+          await ladeAkten(ctx, ids),
+          reactorVaultStore(ctx.clients),
+        );
+      },
 
       amtsgedaechtnisApiAntragStellen: async (
         _p: unknown,

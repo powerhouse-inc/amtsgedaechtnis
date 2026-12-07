@@ -68,6 +68,14 @@ export const schema: DocumentNode = gql`
     rejected: Int!
     lastPosition: String
     documents: [String!]!
+    "Neu im Gedächtnis (Knowledge Vault): Quellen und Entscheidungsnotizen."
+    gedaechtnis: AmtsgedaechtnisApiGedaechtnisResult
+  }
+
+  type AmtsgedaechtnisApiGedaechtnisResult {
+    quellen: Int!
+    notizen: Int!
+    fehler: [String!]!
   }
 
   type AmtsgedaechtnisApiOutcome {
@@ -109,5 +117,7 @@ export const schema: DocumentNode = gql`
     amtsgedaechtnisApiLoeschen(
       processInstanceKey: String!
     ): AmtsgedaechtnisApiOutcome!
+    "Zieht das Gedächtnis für alle Akten nach: je Entscheidung eine Wissensnotiz."
+    amtsgedaechtnisApiGedaechtnisAbgleichen: AmtsgedaechtnisApiGedaechtnisResult!
   }
 `;
